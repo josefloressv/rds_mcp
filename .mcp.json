@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "rds": {
+      "command": "uv",
+      "args": ["run", "--directory", ".", "rds-mcp"],
+      "env": {
+        "RDS_MCP_CONFIG": "~/.config/rds-mcp/profiles.yaml"
+      }
+    }
+  }
+}

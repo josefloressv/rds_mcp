@@ -1,0 +1,75 @@
+# Copy to ~/.config/rds-mcp/profiles.yaml and edit, or point RDS_MCP_CONFIG
+# somewhere else. Keep this file OUT of version control: it describes how to
+# reach your databases.
+#
+# It holds no secrets. `password_ref` is a *reference* that is dereferenced at
+# connect time; see the three supported schemes below.
+
+default_profile: local
+
+profiles:
+  # The database started by `docker compose up -d`, for development.
+  local:
+    engine: mariadb
+    host: 127.0.0.1
+    port: 3307
+    database: appdb
+    user: readonly
+    password_ref: "dotenv:LOCAL_DB_PASSWORD"
+    ssl:
+      enabled: false          # plaintext is fine for a container on loopback
+    limits:
+      max_rows: 200
+      timeout_seconds: 15
+
+  # A database reached through an SSH tunnel. The server only ever connects to
+  # 127.0.0.1 — the tunnel does the network work.
+  #
+  #   Host my-dev-tunnel
+  #       HostName <bastion-address>
+  #       User <bastion-user>
+  #       IdentityFile ~/.ssh/<key>
+  #       LocalForward 3308 <database-endpoint>:3306
+  #
+  dev:
+    engine: mariadb
+    host: 127.0.0.1
+    port: 3308
+    database: appdb
+    user: readonly
+    password_ref: "op://Private/dev-database/password"
+    tunnel_hint: "ssh -f -N my-dev-tunnel"
+    ssl:
+      enabled: true
+      verify_cert: false      # set ca_path below to verify the chain
+    limits:
+      max_rows: 200
+      timeout_seconds: 15
+
+  prod:
+    engine: mariadb
+    host: 127.0.0.1
+    port: 3309
+    database: appdb
+    user: readonly
+    password_ref: "op://Private/prod-database/password"
+    tunnel_hint: "ssh -f -N my-prod-tunnel"
+    ssl:
+      enabled: true
+      verify_cert: true
+      # Managed database certificates are signed by a provider CA that is not in
+      # the system trust store, so verification needs the bundle. For Amazon RDS:
+      # https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+      ca_path: ~/.config/rds-mcp/rds-ca-bundle.pem
+    limits:
+      max_rows: 100           # tighter caps against production
+      timeout_seconds: 10
+
+# password_ref schemes
+# -------------------
+#   op://Vault/Item/field   1Password CLI. Needs `op` installed and signed in.
+#                           Nothing is written to disk.
+#   env:NAME                Environment variable of the process running the
+#                           server.
+#   dotenv:NAME             A .env file in the working directory. Plaintext on
+#                           disk — development only.

@@ -1,0 +1,26 @@
+# Local MariaDB for development and integration tests.
+# Deliberately mirrors the shapes this server is built to diagnose: a table with
+# an unindexed predicate column, a MERGE view, and a TEMPTABLE view.
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: rds-mcp-test-db
+    environment:
+      MARIADB_ROOT_PASSWORD: test_root_pw
+      MARIADB_DATABASE: appdb
+      MARIADB_USER: readonly
+      MARIADB_PASSWORD: test_readonly_pw
+    ports:
+      - "3307:3306"
+    command:
+      - --performance-schema=ON
+      - --slow-query-log=ON
+      - --long-query-time=0.5
+      - --log-output=TABLE
+    volumes:
+      - ./tests/fixtures/seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
